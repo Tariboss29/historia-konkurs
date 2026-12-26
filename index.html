@@ -16,6 +16,70 @@
 <meta name="apple-mobile-web-app-title" content="Historia">
 <meta name="theme-color" content="#1c7048">
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(console.warn))</script>
+<script>/* Pasek instalacji: przycisk, gdy przeglądarka na to pozwala, a w innym razie wskazówka dla danego telefonu. */
+(() => {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const inApp = /; wv\)|FBAN|FBAV|Instagram|Messenger|Snapchat|TikTok|musical_ly/.test(ua) || (ios && !/Safari\//.test(ua));
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let prompt = null;
+  let hidden = false;
+  try { hidden = sessionStorage.getItem('hk-install') === '0'; } catch { /* bez zapisu */ }
+
+  const box = document.createElement('aside');
+  box.setAttribute('aria-label', 'Instalacja aplikacji');
+  box.style.cssText = 'padding:12px 16px;background:#1c7048;color:#fff;font:600 16px/1.4 system-ui,sans-serif';
+  const button = (text, bg, color, act) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.style.cssText = `min-height:44px;margin:8px 8px 0 0;padding:0 16px;border-radius:12px;border:2px solid #fff;background:${bg};color:${color};font:inherit;font-weight:800`;
+    b.onclick = act;
+    return b;
+  };
+  const show = (text, ...buttons) => {
+    if (hidden || installed()) return;
+    const p = document.createElement('p');
+    p.style.margin = '0';
+    p.textContent = text;
+    box.replaceChildren(p, ...buttons, button('Ukryj', 'transparent', '#fff', () => {
+      hidden = true;
+      box.remove();
+      try { sessionStorage.setItem('hk-install', '0'); } catch { /* bez zapisu */ }
+    }));
+    document.body.prepend(box);
+  };
+  const openChrome = () => button('Otwórz w Chrome', '#fff', '#14532f', () => {
+    location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  });
+
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    prompt = e;
+    show('Zainstaluj aplikację na tym urządzeniu.', button('Zainstaluj', '#fff', '#14532f', async () => {
+      const p = prompt;
+      if (!p) return;
+      prompt = null;
+      await p.prompt();
+      if ((await p.userChoice).outcome === 'accepted') box.remove();
+      else show('Nie zainstalowano. Aby spróbować ponownie, odśwież stronę.');
+    }));
+  });
+  addEventListener('appinstalled', () => {
+    show('Gotowe! Ikona „Historia” jest na ekranie telefonu albo na liście aplikacji.');
+  });
+  addEventListener('load', () => setTimeout(() => {
+    if (prompt || box.isConnected) return;
+    if (ios) show(inApp
+      ? 'Ta przeglądarka nie zainstaluje aplikacji. Skopiuj adres strony i otwórz go w Safari.'
+      : 'Aby zainstalować: przycisk udostępniania (kwadrat ze strzałką), a potem „Do ekranu początkowego”.');
+    else if (android) show(inApp
+      ? 'Strona otworzyła się wewnątrz innej aplikacji i stąd się nie zainstaluje.'
+      : 'Aby zainstalować: menu przeglądarki, a potem „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”. Jeśli tego nie ma, otwórz stronę w Chrome, nie w trybie incognito.', openChrome());
+  }, 4000));
+})();
+</script>
 </head>
 <body class="font-sans antialiased">
 <div id="root"><p style="padding:5rem 1rem;text-align:center">Wczytywanie…</p></div>
